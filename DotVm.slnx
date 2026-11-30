@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DotVm.Core/DotVm.Core.csproj" />
+    <Project Path="src/DotVm.Platform/DotVm.Platform.csproj" />
+    <Project Path="src/DotVm.Cli/DotVm.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DotVm.Tests/DotVm.Tests.csproj" />
+    <Project Path="tests/DotVm.Integration.Tests/DotVm.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

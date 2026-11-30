@@ -1,0 +1,122 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  test:
+    name: unit tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      # Warnings (including trim/AOT analyzer warnings) are errors via Directory.Build.props.
+      - run: dotnet build DotVm.slnx -c Release
+      - run: dotnet test DotVm.slnx -c Release --no-build
+
+  publish:
+    name: aot ${{ matrix.rid }}
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest supported glibc runner, so the binary runs on older distros too.
+          - { rid: linux-x64,   os: ubuntu-22.04 }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm }
+          - { rid: osx-x64,     os: macos-15-intel }
+          - { rid: osx-arm64,   os: macos-latest }
+          - { rid: win-x64,     os: windows-latest }
+          - { rid: win-arm64,   os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: publish (Native AOT, warnings are errors)
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_TYPE" == tag ]] || version="0.0.0-ci.${GITHUB_RUN_NUMBER}"
+          dotnet publish src/DotVm.Cli -c Release -r ${{ matrix.rid }} -o out -warnaserror -p:Version="$version"
+      - name: smoke test
+        shell: bash
+        run: |
+          exe=out/dotvm; [[ "${{ matrix.rid }}" == win-* ]] && exe=out/dotvm.exe
+          "$exe" --version
+          "$exe" list sdks
+      - name: package
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            archive="dotvm-${{ matrix.rid }}.zip"
+            (cd out && 7z a -tzip "../dist/$archive" dotvm.exe >/dev/null)
+          else
+            archive="dotvm-${{ matrix.rid }}.tar.gz"
+            tar -C out -czf "dist/$archive" dotvm
+          fi
+          (cd dist && (sha512sum "$archive" 2>/dev/null || shasum -a 512 "$archive") > "$archive.sha512")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotvm-${{ matrix.rid }}
+          path: dist/*
+
+  linux-e2e:
+    name: linux e2e (root, real paths, .NET 9)
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: live integration tests
+        run: dotnet test tests/DotVm.Integration.Tests -c Release
+        env:
+          DOTVM_INTEGRATION: "1"
+      - uses: actions/download-artifact@v5
+        with:
+          name: dotvm-linux-x64
+          path: dist
+      - name: install dotvm with install.sh
+        run: |
+          tar -xzf dist/dotvm-linux-x64.tar.gz -C dist
+          sudo sh install/install.sh --binary dist/dotvm
+      - name: install / run / remove / reinstall .NET 9 as root
+        run: sudo tests/e2e/linux-e2e.sh /usr/local/bin/dotvm 9
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [publish, linux-e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+      - run: cp install/install.sh install/install.ps1 dist/
+      - name: create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "dotvm $GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,25 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Every warning is an error, including trim/AOT analyzer warnings (IL2xxx / IL3xxx). -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+
+    <!-- Development machines may only have a newer runtime than net10.0 (e.g. .NET 11). -->
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+
+  <!-- Library projects shipped inside the Native AOT binary. -->
+  <PropertyGroup Condition="'$(IsTestProject)' != 'true' AND $(MSBuildProjectName.StartsWith('DotVm.')) AND !$(MSBuildProjectName.EndsWith('Tests'))">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+</Project>

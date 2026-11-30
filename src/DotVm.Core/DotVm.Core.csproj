@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>DotVm.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DotVm.Tests" />
+    <InternalsVisibleTo Include="DotVm.Integration.Tests" />
+  </ItemGroup>
+</Project>

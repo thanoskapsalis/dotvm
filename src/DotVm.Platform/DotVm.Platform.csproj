@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>DotVm.Platform</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotVm.Core\DotVm.Core.csproj" />
+    <InternalsVisibleTo Include="DotVm.Tests" />
+    <InternalsVisibleTo Include="DotVm.Integration.Tests" />
+  </ItemGroup>
+</Project>

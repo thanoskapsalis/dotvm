@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>DotVm.Cli</RootNamespace>
+    <AssemblyName>dotvm</AssemblyName>
+    <Version>0.1.0</Version>
+
+    <!-- Native AOT: dotvm must run on machines without .NET installed. -->
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <StripSymbols>true</StripSymbols>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <!-- Fail the publish on any trim/AOT warning, including ones raised inside dependencies. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="2.0.15" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DotVm.Core\DotVm.Core.csproj" />
+    <ProjectReference Include="..\DotVm.Platform\DotVm.Platform.csproj" />
+    <InternalsVisibleTo Include="DotVm.Tests" />
+  </ItemGroup>
+</Project>
