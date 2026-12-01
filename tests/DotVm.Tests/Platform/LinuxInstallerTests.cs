@@ -9,7 +9,7 @@ namespace DotVm.Tests.Platform;
 [SupportedOSPlatform("linux")]
 public sealed class LinuxInstallerTests : IDisposable
 {
-    private readonly TempDir _temp = new();
+    private readonly TempDir _temp;
     private readonly FakeDownloader _downloader = new();
     private readonly List<string> _log = [];
     private readonly LinuxPaths _paths;
@@ -17,7 +17,9 @@ public sealed class LinuxInstallerTests : IDisposable
 
     public LinuxInstallerTests()
     {
+        // Skip before creating the temp dir: a skip throws from the constructor, so Dispose never runs.
         Assert.SkipUnless(OperatingSystem.IsLinux(), "Linux only");
+        _temp = new TempDir();
         _paths = new LinuxPaths(
             InstallRoot: _temp.Combine("usr", "local", "share", "dotnet"),
             BinLink: _temp.Combine("usr", "local", "bin", "dotnet"),

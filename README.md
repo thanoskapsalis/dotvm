@@ -11,8 +11,8 @@ dotvm list sdks            # every SDK on the machine, where it came from, remov
 dotvm remove 10.0.303      # remove one SDK
 ```
 
-SDKs go to the system's default .NET location: `C:\Program Files\dotnet` (winget or
-Microsoft's installer), `/usr/local/share/dotnet` on macOS (Microsoft's `.pkg`) and on
+SDKs go to the system's default .NET location: `C:\Program Files\dotnet`
+(Microsoft's `.exe` installer), `/usr/local/share/dotnet` on macOS (Microsoft's `.pkg`) and on
 Linux (Microsoft's tarball, linked as `/usr/local/bin/dotnet`). Every download is checked
 against Microsoft's published SHA-512. `install` and `remove` need admin/root.
 SDKs installed by something else (dnf/apt, Homebrew, Visual Studio, per-user installs) are

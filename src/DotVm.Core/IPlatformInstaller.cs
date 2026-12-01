@@ -10,7 +10,6 @@ public static class InstallSources
     public const string Homebrew = "homebrew";
     public const string User = "user";
     public const string Installer = "installer";
-    public const string Winget = "winget";
     public const string Pkg = "pkg";
     public const string VisualStudio = "visual-studio";
     public const string Unknown = "unknown";

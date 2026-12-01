@@ -56,10 +56,23 @@ if ($Uninstall) {
     return
 }
 
-$arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
-    'X64'   { 'x64' }
-    'Arm64' { 'arm64' }
-    default { Die "unsupported CPU architecture $_. dotvm supports x64 and arm64." }
+# Native OS architecture. Don't use [RuntimeInformation]::OSArchitecture: Windows PowerShell 5.1 on
+# older .NET Framework doesn't have it, and under StrictMode that fails with "property cannot be found".
+# The machine environment key holds the native value even when PowerShell itself runs as x86 or as
+# x64 emulated on arm64 (where $env:PROCESSOR_ARCHITECTURE would report the emulated architecture).
+function Get-NativeArchitecture {
+    $machineEnv = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+    $value = [Microsoft.Win32.Registry]::GetValue($machineEnv, 'PROCESSOR_ARCHITECTURE', $null)
+    if (-not $value) { $value = $env:PROCESSOR_ARCHITEW6432 }
+    if (-not $value) { $value = $env:PROCESSOR_ARCHITECTURE }
+    return $value
+}
+
+$nativeArch = Get-NativeArchitecture
+$arch = switch ($nativeArch) {
+    'AMD64' { 'x64' }
+    'ARM64' { 'arm64' }
+    default { Die "unsupported CPU architecture '$nativeArch'. dotvm supports x64 and arm64." }
 }
 $rid = "win-$arch"
 

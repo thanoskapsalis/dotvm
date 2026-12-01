@@ -55,26 +55,20 @@ Each row shows: version, architecture, install source (`msi`/`exe`, `pkg`, `dotv
 | | Windows | macOS | Linux |
 |---|---|---|---|
 | Install root | `C:\Program Files\dotnet` | `/usr/local/share/dotnet` | `/usr/local/share/dotnet` (same as macOS) |
-| Install method | **winget** if installed; otherwise official SDK `.exe` | official `.pkg` via `installer -pkg <file> -target /` | official `.tar.gz` extracted into the install root |
-| Remove method | **winget** if installed; otherwise port of dotnet-core-uninstall logic (MSI-aware) | Port of dotnet-core-uninstall logic | dotvm's own: delete `sdk/<version>` (+ orphaned components) |
+| Install method | official SDK `.exe` run with `/install /quiet /norestart` | official `.pkg` via `installer -pkg <file> -target /` | official `.tar.gz` extracted into the install root |
+| Remove method | Port of dotnet-core-uninstall logic: run the registered bundle uninstaller (MSI-aware) | Port of dotnet-core-uninstall logic | dotvm's own: delete `sdk/<version>` (+ orphaned components) |
 | PATH | Handled by installer | Handled by installer | Symlink `/usr/local/bin/dotnet` → install root; write `/etc/dotnet/install_location` |
 
 ### Windows details
-- **First step of every Windows install/remove: check whether winget is installed**
-  (`winget --version` succeeds). winget is the preferred backend because it is a
-  mature, ready-made tool.
-- **winget present:**
-  - Install: `winget install --id Microsoft.DotNet.SDK.<major> --version <exact> --exact --silent --accept-package-agreements --accept-source-agreements`
-  - Remove: `winget uninstall --id Microsoft.DotNet.SDK.<major> --version <exact> --exact --silent`
-  - dotvm still resolves the spec (`10`, `10.0.3xx`) to an exact version itself using
-    Microsoft's release metadata, then passes that exact version to winget.
-  - If winget's repo does not contain the exact version, fall back to direct download.
-  - **Verify in M2:** how winget behaves when several patches of the same major
-    (same package id) are installed side by side, especially for `uninstall --version`.
-- **winget not present (same approach as macOS):** download the official installer to a
-  fresh temp dir, verify SHA-512, run `/install /quiet /norestart`, **always delete the
-  temp dir** (also on failure). Removal uses the ported dotnet-core-uninstall logic.
-- Visual Studio protection applies to both backends: check before calling winget.
+- Same approach as macOS: download the official installer to a fresh temp dir, verify
+  SHA-512, run `/install /quiet /norestart`, **always delete the temp dir** (also on failure).
+- Removal runs the bundle uninstaller registered in Add/Remove Programs
+  (`BundleCachePath`, `/uninstall /quiet /norestart`), so it works for SDKs installed by
+  dotvm, winget or a manual download.
+- **No winget.** It was the original backend and was dropped after M2 testing: it checks
+  hashes from community-maintained manifests instead of Microsoft's `releases.json`, and it
+  refuses to install an older patch next to a newer one of the same major (`0x8A15002B`).
+  SDKs installed by dotvm still show up in `winget list` (winget reads the same ARP entries).
 - Exit code `3010` = success, reboot required → report it to the user. Don't reboot.
 
 ### macOS details
@@ -155,7 +149,7 @@ src/
   DotVm.Core/         # SdkVersion, VersionSpec, release metadata (source-gen JSON), SdkResolver,
                       # GlobalJson, Downloads (HTTPS-only + SHA-512), IPlatformInstaller
   DotVm.Platform/     # LinuxInstaller (+ TarGzExtractor, SdkManifest ref-counting),
-                      # WindowsInstaller (winget / .exe), MacInstaller (.pkg), SdkDiscovery
+                      # WindowsInstaller (.exe), MacInstaller (.pkg), SdkDiscovery
   DotVm.Cli/          # Program.cs (System.CommandLine), DotVmApp (testable command logic)
 tests/
   DotVm.Tests/             # unit tests: no network, no root; Linux installer tests use fake tarballs
@@ -198,10 +192,12 @@ sudo tests/e2e/linux-e2e.sh /usr/local/bin/dotvm 9       # root, real paths (VM/
 1. **M1 — Core + Linux: done.** 120 unit tests, 3 live integration tests, root e2e
    passing on Fedora 45 (container) with real paths; install → run an app → remove →
    reinstall → remove of .NET 9 leaves nothing behind.
-2. **M2 — Windows (code written, not yet run on Windows).** winget path + `.exe`
-   fallback, registry-based uninstall, VS protection. To do: validate on real Windows
-   (especially `winget uninstall --version` with several patches of one major), UAC
-   relaunch (today: error asking for an elevated terminal), Windows e2e script.
+2. **M2 — Windows (validated manually on Windows 11 x64, JIT build).** Official `.exe`
+   install, registry-based uninstall and VS protection work: install/remove of 9.0.124
+   next to 9.0.321. winget support was removed (see Windows details).
+   - To do: UAC relaunch so no admin terminal is needed (iteration 2; today: error asking
+     for an elevated terminal), Windows e2e script, verify the AOT build (needs the VS C++
+     build tools locally, or CI).
 3. **M3 — macOS (code written, not yet run on macOS).** `.pkg` install, delete +
    `pkgutil --forget`. To do: validate on real macOS, macOS e2e script.
 4. **M4 — Distribution (pipeline written, not yet run on GitHub).** CI matrix,

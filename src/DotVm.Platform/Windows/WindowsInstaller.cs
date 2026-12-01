@@ -7,9 +7,9 @@ using Microsoft.Win32;
 namespace DotVm.Platform.Windows;
 
 /// <summary>
-/// Windows: winget when it is installed (preferred), otherwise Microsoft's official SDK installer (.exe)
-/// run with /quiet /norestart. Removal uses winget, or the installer bundle registered in
-/// Add/Remove Programs (same approach as dotnet-core-uninstall). M2: not yet validated on real Windows.
+/// Windows: Microsoft's official SDK installer (.exe), verified against releases.json and run with
+/// /quiet /norestart. Removal runs the installer bundle registered in Add/Remove Programs (same
+/// approach as dotnet-core-uninstall), so it works however the SDK was installed.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed partial class WindowsInstaller : IPlatformInstaller
@@ -19,7 +19,6 @@ internal sealed partial class WindowsInstaller : IPlatformInstaller
 
     private readonly PlatformTarget _target;
     private readonly IFileDownloader _downloader;
-    private bool? _wingetAvailable;
 
     public WindowsInstaller(PlatformTarget target, IFileDownloader downloader)
     {
@@ -70,24 +69,6 @@ internal sealed partial class WindowsInstaller : IPlatformInstaller
         ArgumentNullException.ThrowIfNull(sdk);
         ArgumentNullException.ThrowIfNull(log);
 
-        if (await IsWingetAvailableAsync(cancellationToken).ConfigureAwait(false))
-        {
-            log.Report($"Installing .NET SDK {sdk.Version} with winget...");
-            var result = await ProcessRunner.RunAsync("winget",
-            [
-                "install", "--id", WingetId(sdk.Version), "--version", sdk.Version.ToString(), "--exact",
-                "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity",
-            ], cancellationToken).ConfigureAwait(false);
-
-            if (result is { ExitCode: 0 } && SdkInstalled(sdk.Version))
-            {
-                log.Report($"Installed .NET SDK {sdk.Version} with winget.");
-                return;
-            }
-
-            log.Report($"winget could not install {sdk.Version} (exit code 0x{result?.ExitCode:X8}); falling back to Microsoft's installer.");
-        }
-
         var file = sdk.SelectFile(_target);
         var temp = Directory.CreateTempSubdirectory("dotvm-");
         try
@@ -118,24 +99,6 @@ internal sealed partial class WindowsInstaller : IPlatformInstaller
             throw new DotVmException($"Cannot remove .NET SDK {version}: {installed.NotRemovableReason}.", ExitCodes.Refused);
         }
 
-        if (await IsWingetAvailableAsync(cancellationToken).ConfigureAwait(false))
-        {
-            log.Report($"Removing .NET SDK {version} with winget...");
-            var result = await ProcessRunner.RunAsync("winget",
-            [
-                "uninstall", "--id", WingetId(version), "--version", version.ToString(), "--exact",
-                "--silent", "--disable-interactivity",
-            ], cancellationToken).ConfigureAwait(false);
-
-            if (result is { ExitCode: 0 } && !SdkInstalled(version))
-            {
-                log.Report($"Removed .NET SDK {version}.");
-                return;
-            }
-
-            log.Report($"winget could not remove {version}; using the registered uninstaller instead.");
-        }
-
         if (!RegisteredSdks().TryGetValue(version.ToString(), out var entry) || entry.BundleCachePath is null || !File.Exists(entry.BundleCachePath))
         {
             throw new DotVmException($"No registered uninstaller was found for .NET SDK {version}.", ExitCodes.NotFound);
@@ -162,18 +125,6 @@ internal sealed partial class WindowsInstaller : IPlatformInstaller
                 throw new DotVmException(
                     $"The .NET SDK {action} failed with exit code {exitCode.ToString(CultureInfo.InvariantCulture)}. See the logs in %TEMP% (dd_dotnet_*.log).");
         }
-    }
-
-    private bool SdkInstalled(SdkVersion version) =>
-        File.Exists(Path.Combine(ManagedRoot, "sdk", version.ToString(), "dotnet.dll"));
-
-    private static string WingetId(SdkVersion version) =>
-        string.Create(CultureInfo.InvariantCulture, $"Microsoft.DotNet.SDK.{version.Major}");
-
-    private async Task<bool> IsWingetAvailableAsync(CancellationToken cancellationToken)
-    {
-        _wingetAvailable ??= await ProcessRunner.RunAsync("winget", ["--version"], cancellationToken).ConfigureAwait(false) is { ExitCode: 0 };
-        return _wingetAvailable.Value;
     }
 
     // ---------------------------------------------------------------- registry
