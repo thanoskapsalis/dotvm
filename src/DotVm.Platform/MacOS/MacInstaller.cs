@@ -90,9 +90,7 @@ internal sealed class MacInstaller : IPlatformInstaller
         Directory.Delete(sdkDir, recursive: true);
 
         var pkgs = await ProcessRunner.RunAsync("/usr/sbin/pkgutil", ["--pkgs"], cancellationToken).ConfigureAwait(false);
-        var receipt = $"com.microsoft.dotnet.dev.{version}.component";
-        foreach (var id in (pkgs?.Output ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                     .Where(id => id.StartsWith(receipt, StringComparison.Ordinal)))
+        foreach (var id in MacPackageReceipts.SdkReceipts(pkgs?.Output, version))
         {
             await ProcessRunner.RunAsync("/usr/sbin/pkgutil", ["--forget", id], cancellationToken).ConfigureAwait(false);
         }

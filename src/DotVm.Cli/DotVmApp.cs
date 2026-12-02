@@ -62,8 +62,6 @@ public sealed class DotVmApp
                 parsed = VersionSpec.Parse(spec);
             }
 
-            RequireAdmin("install", spec);
-
             _console.WriteOut($"Resolving {parsed}...");
             var resolved = await new SdkResolver(_metadata).ResolveAsync(parsed, cancellationToken).ConfigureAwait(false);
             if (parsed is not VersionSpec.Exact)
@@ -77,6 +75,10 @@ public sealed class DotVmApp
                 _console.WriteOut($".NET SDK {resolved.Version} is already installed.");
                 return ExitCodes.Success;
             }
+
+            // Checked after resolving (no root needed) so "not found" and "already installed"
+            // are reported the same with or without sudo; still before anything is downloaded.
+            RequireAdmin("install", spec);
 
             var warnings = installer.GetPreInstallWarnings();
             if (warnings.Count > 0)

@@ -49,6 +49,27 @@ public class DotVmAppTests
     }
 
     [Fact]
+    public async Task Install_AlreadyInstalled_WithoutAdmin_IsNoOp()
+    {
+        _installer.Installed.Add(new InstalledSdk(SdkVersion.Parse("9.0.308"), "x64", InstallSources.DotVm, _installer.ManagedRoot, true));
+
+        var code = await App(elevated: false).InstallAsync("9.0.308", yes: false, Environment.CurrentDirectory, Ct);
+
+        Assert.Equal(ExitCodes.Success, code);
+        Assert.Empty(_installer.InstallCalls);
+        Assert.Contains(_console.Output, l => l.Contains("already installed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Install_UnknownVersion_WithoutAdmin_IsNotFound()
+    {
+        var code = await App(elevated: false).InstallAsync("9.0.999", yes: true, Environment.CurrentDirectory, Ct);
+
+        Assert.Equal(ExitCodes.NotFound, code);
+        Assert.Empty(_installer.InstallCalls);
+    }
+
+    [Fact]
     public async Task Install_NoArgument_UsesGlobalJson()
     {
         using var temp = new TempDir();

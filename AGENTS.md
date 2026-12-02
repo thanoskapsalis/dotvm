@@ -198,8 +198,10 @@ sudo tests/e2e/linux-e2e.sh /usr/local/bin/dotvm 9       # root, real paths (VM/
    - To do: UAC relaunch so no admin terminal is needed (iteration 2; today: error asking
      for an elevated terminal), Windows e2e script, verify the AOT build (needs the VS C++
      build tools locally, or CI).
-3. **M3 — macOS (code written, not yet run on macOS).** `.pkg` install, delete +
-   `pkgutil --forget`. To do: validate on real macOS, macOS e2e script.
+3. **M3 — macOS (unit tests + AOT validated on Apple silicon).** `.pkg` install, delete +
+   `pkgutil --forget`. Unit tests, live metadata tests, `osx-arm64` AOT publish and
+   `list sdks` / non-root CLI paths verified on macOS arm64; receipt ids checked against real
+   `pkgutil --pkgs` output. To do: root install/remove on real macOS, macOS e2e script.
 4. **M4 — Distribution (pipeline written, not yet run on GitHub).** CI matrix,
    release packaging, install scripts. Repo: github.com/thanoskapsalis/dotvm (private). To do: first green CI run,
    first tagged release. While the repo is private, the `curl | sh` / `irm | iex`
